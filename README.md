@@ -1,14 +1,20 @@
 # gsd-flake
 
-A Nix flake for [GSD (get-shit-done-cc)](https://github.com/gsd-build/get-shit-done) v1.39.0 — a meta-prompting and context-engineering framework for Claude Code, OpenCode, Gemini, Cursor, and other AI coding agents.
+A Nix flake for [GSD Core](https://github.com/open-gsd/gsd-core) (npm `@opengsd/gsd-core`) v1.6.0 — a meta-prompting, context-engineering and spec-driven development framework for Claude Code, OpenCode, Gemini, Codex, Cursor, and other AI coding agents.
+
+> **Note on the move:** GSD was originally published as `gsd-build/get-shit-done`
+> (npm `get-shit-done-cc`). After the original creator rug-pulled a `$GSD` crypto
+> token and abandoned the project, the community continuation `open-gsd/gsd-core`
+> became the active home (same MIT-licensed code, mirrored history). The old
+> `gsd-build` repo is locked. This flake tracks the new upstream.
 
 ## What you get
 
 Three CLI binaries:
 
-- `get-shit-done-cc` — the main installer (also exposed as `nix run .`)
-- `gsd-sdk` — programmatic interface to run GSD plans via the Agent SDK
-- `gsd-tools` — alias of `gsd-sdk`
+- `gsd-core` — the installer that adds GSD into a project (also exposed as `nix run .`)
+- `gsd-tools` — the runtime tool dispatcher used by GSD workflows (`agent`, `commit`, `phase`, `verify`, …)
+- `gsd-run` — standalone launcher that delegates to `gsd-tools` (for fresh-shell workflow blocks)
 
 ## Quick start
 
@@ -24,10 +30,10 @@ Install into a profile:
 nix profile install github:neosam/gsd-flake
 ```
 
-Use the SDK directly:
+Use the tool dispatcher directly:
 
 ```bash
-nix run github:neosam/gsd-flake#gsd-sdk -- run "your prompt here"
+nix run github:neosam/gsd-flake#gsd-tools -- current-timestamp
 ```
 
 ## Use as a flake input
@@ -56,31 +62,35 @@ nix run github:neosam/gsd-flake#gsd-sdk -- run "your prompt here"
 
 ## Build strategy
 
-GSD is published as an npm package whose `prepublishOnly` script runs `build:sdk`, which in turn calls `npm install` inside the `sdk/` subdirectory. That step is impossible inside the network-isolated Nix sandbox.
+GSD Core uses an ADR-457 "build-at-publish" layout: the runtime `.cjs` files under
+`gsd-core/bin/lib/` are compiled from TypeScript sources in `src/*.cts` by `tsc`
+and are gitignored. `buildNpmPackage` runs the package's full `build` script
+(`generate:identity`, `build:lib`, the `gen:*` generators and `build:hooks`) —
+all pure local Node/`tsc` steps that work inside the network-isolated Nix sandbox.
+No prebuilt artifacts from the npm registry are needed.
 
-This flake works around that by combining two sources:
-
-1. **GitHub source** at tag `v1.39.0` — provides the root `package-lock.json` so `buildNpmPackage` can install the runtime dependencies (`@anthropic-ai/claude-agent-sdk`, `ws`).
-2. **Pre-built npm tarball** from the registry — the `sdk/dist/` directory it contains was already compiled by the publisher's `prepublishOnly` step. We extract just that directory in `postPatch` and skip running `build:sdk` ourselves.
-
-Only the local `build:hooks` script runs during the build (it's a pure Node script that copies hook files).
+The `gsd_run` bin ships as a POSIX-`sh` launcher; `buildNpmPackage` wraps every
+bin as a `node` invocation, so `postInstall` replaces it with a wrapper that
+calls `gsd-tools.cjs` directly (functionally identical to what `gsd_run` does).
 
 ## Updating to a new version
 
-Three hashes are pinned in `package.nix`:
+Two hashes are pinned in `package.nix`:
 
 - `src.hash` — GitHub source tarball
 - `npmDepsHash` — root `node_modules` derivation
-- `prebuiltTarball.hash` — npm registry tarball
 
-When bumping `version`, replace each with `lib.fakeHash` and run `nix build` repeatedly; Nix will print the correct hash on each mismatch. Patch them in one at a time.
+When bumping `version`, replace each with `lib.fakeHash` and run `nix build`
+repeatedly; Nix prints the correct hash on each mismatch. Patch them in one at a
+time. (Or precompute: `nix-prefetch-url --unpack <tag tarball>` for the source,
+`nix run nixpkgs#prefetch-npm-deps -- package-lock.json` for the deps.)
 
 ## Files
 
-- `flake.nix` — flake inputs (`nixpkgs`, `flake-utils`) and outputs (`packages`, `apps`)
+- `flake.nix` — flake inputs (`nixpkgs`, `flake-utils`) and outputs (`packages`, `apps`, `checks`)
 - `package.nix` — the `buildNpmPackage` derivation
 - `flake.lock` — pinned input revisions
 
 ## License
 
-This flake is licensed under the [MIT License](LICENSE). GSD itself is MIT-licensed by TÂCHES (see [upstream](https://github.com/gsd-build/get-shit-done)).
+This flake is licensed under the [MIT License](LICENSE). GSD itself is MIT-licensed by TÂCHES (see [upstream](https://github.com/open-gsd/gsd-core)).

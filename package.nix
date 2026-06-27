@@ -2,56 +2,56 @@
   lib,
   buildNpmPackage,
   fetchFromGitHub,
-  fetchurl,
+  makeWrapper,
   nodejs_22,
 }:
 
-let
-  # The published npm tarball contains a pre-built sdk/dist/ produced by
-  # `npm run build:sdk` during `prepublishOnly`. Re-running build:sdk inside
-  # the Nix sandbox is not feasible because it executes `npm install` inside
-  # sdk/, which has its own package-lock.json and would require network access.
-  # Instead, we extract the already-compiled sdk/dist/ from the npm tarball.
-  prebuiltTarball = fetchurl {
-    url = "https://registry.npmjs.org/get-shit-done-cc/-/get-shit-done-cc-1.39.0.tgz";
-    hash = "sha256-pNyj1ZaziAqTS2RZVHV26jbLj8rOuFnHFM1mIZyt8Lg=";
-  };
-in
+# GSD continues as "GSD Core" at open-gsd/gsd-core (npm: @opengsd/gsd-core),
+# the community continuation after the original gsd-build/get-shit-done was
+# abandoned (the creator rug-pulled a $GSD token and vanished). The old
+# gsd-build repo is locked and archived; do not point this back at it.
 buildNpmPackage rec {
-  pname = "get-shit-done-cc";
-  version = "1.39.0";
+  pname = "gsd-core";
+  version = "1.6.0";
 
   src = fetchFromGitHub {
-    owner = "gsd-build";
-    repo = "get-shit-done";
+    owner = "open-gsd";
+    repo = "gsd-core";
     rev = "v${version}";
-    hash = "sha256-DnGz/MecFy6FK4yQBCPeFmA8NgzZVrHHZPmRnU9Kyn8=";
+    hash = "sha256-PtDyK+JTna+vl+7WJKCkCLSex0csYLdAoOsj1fln8gQ=";
   };
 
   nodejs = nodejs_22;
 
-  npmDepsHash = "sha256-Z7RpGJPm5w+Hx6b7YFJZXZPS3X0itRhd+k83RajLVxc=";
+  npmDepsHash = "sha256-37LdyPshBLugCxpcSI9eImsR12PoAQC+7IUBj8U3Fps=";
 
-  postPatch = ''
-    mkdir -p _prebuilt
-    tar -xzf ${prebuiltTarball} -C _prebuilt --strip-components=1
-    mkdir -p sdk/dist
-    cp -r _prebuilt/sdk/dist/. sdk/dist/
-    rm -rf _prebuilt
-  '';
-
-  # Run only the local build:hooks step. The full prepublishOnly script also
-  # runs build:sdk, which would require network access (npm install in sdk/);
-  # we instead bring in the pre-built sdk/dist/ via postPatch above.
-  npmBuildScript = "build:hooks";
+  # ADR-457 "build-at-publish": the runtime .cjs under gsd-core/bin/lib/ is
+  # compiled from src/*.cts by `tsc` and is gitignored. The full `build`
+  # script runs generate:identity, build:lib (tsc), the gen:* generators and
+  # build:hooks — all pure local Node/tsc steps that run inside the Nix
+  # sandbox without network access, so no prebuilt artifacts are needed.
+  npmBuildScript = "build";
 
   dontNpmCheck = true;
 
+  nativeBuildInputs = [ makeWrapper ];
+
+  # The "gsd_run" bin is a POSIX-sh launcher that resolves its own location and
+  # delegates to gsd-tools.cjs. buildNpmPackage's bin handling wraps every bin
+  # entry as a `node` invocation, which breaks the sh script. Replace it with a
+  # wrapper that calls gsd-tools.cjs directly — functionally identical, since
+  # gsd_run's only job is `exec node <dir>/gsd-tools.cjs "$@"`.
+  postInstall = ''
+    rm -f $out/bin/gsd_run
+    makeWrapper ${nodejs_22}/bin/node $out/bin/gsd_run \
+      --add-flags "$out/lib/node_modules/@opengsd/gsd-core/gsd-core/bin/gsd-tools.cjs"
+  '';
+
   meta = {
-    description = "Meta-prompting and context engineering framework for Claude Code";
-    homepage = "https://github.com/gsd-build/get-shit-done";
+    description = "Meta-prompting and context engineering framework for Claude Code, OpenCode, Gemini and Codex";
+    homepage = "https://github.com/open-gsd/gsd-core";
     license = lib.licenses.mit;
-    mainProgram = "get-shit-done-cc";
+    mainProgram = "gsd-core";
     platforms = lib.platforms.unix;
   };
 }
