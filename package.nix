@@ -36,6 +36,29 @@ buildNpmPackage rec {
 
   nativeBuildInputs = [ makeWrapper ];
 
+  # The bundled installer (bin/install.js) copies payload files with
+  # fs.copyFileSync straight from its own package tree. copyFileSync propagates
+  # the source file's mode to the destination, and in the Nix store every source
+  # file is mode 0444 (read-only). install.js copies several files more than once
+  # per run (e.g. gsd-core/bin/shared/model-catalog.json — once in the bulk tree
+  # copy, once in an explicit shared-payload loop); the second copy then fails
+  # with EACCES because the just-written destination is itself read-only. This
+  # breaks *every* `gsd-core` install/update run against a Nix-built package,
+  # whereas a plain npm checkout has writable (0644) sources and never hits it.
+  #
+  # Wrap copyFileSync so it makes an existing destination owner-writable before
+  # overwriting and leaves every copied file owner-writable afterwards, while
+  # preserving the remaining mode bits (e.g. the +x on launcher scripts). The
+  # require('fs') cache is shared, so mutating the module object patches all
+  # `fs.copyFileSync(...)` call sites in install.js.
+  postPatch = ''
+    substituteInPlace bin/install.js \
+      --replace-fail "const crypto = require('crypto');" \
+        "const crypto = require('crypto');
+// nix: tolerate read-only Nix-store sources in fs.copyFileSync (EACCES on overwrite)
+{ const _fs = require('fs'); const _copy = _fs.copyFileSync; _fs.copyFileSync = function (src, dest, mode) { try { if (_fs.existsSync(dest)) _fs.chmodSync(dest, _fs.statSync(dest).mode | 0o200); } catch (_e) {} _copy.call(_fs, src, dest, mode); try { _fs.chmodSync(dest, _fs.statSync(dest).mode | 0o200); } catch (_e) {} }; }"
+  '';
+
   # The "gsd_run" bin is a POSIX-sh launcher that resolves its own location and
   # delegates to gsd-tools.cjs. buildNpmPackage's bin handling wraps every bin
   # entry as a `node` invocation, which breaks the sh script. Replace it with a

@@ -60,6 +60,31 @@
 
           touch $out
         '';
+
+        # Regression test for the read-only-store copyFileSync EACCES fix
+        # (see package.nix postPatch). install.js copies some payload files
+        # twice per run; without the patch the second copy fails with EACCES
+        # because the first copy inherits the 0444 store source mode. A plain
+        # `--help` smoke test does not exercise this — only a real install,
+        # run twice (the update path), does.
+        checks.gsd-installer = pkgs.runCommand "gsd-installer-test"
+          { nativeBuildInputs = [ pkgs.git ]; } ''
+            export HOME="$TMPDIR"
+            mkdir -p "$TMPDIR/target" && cd "$TMPDIR/target"
+
+            echo "fresh install into empty dir..."
+            ${gsd}/bin/gsd-core --local --claude > install1.log 2>&1
+            test -f .claude/gsd-core/bin/shared/model-catalog.json
+
+            echo "re-install over existing payload (the EACCES regression path)..."
+            ${gsd}/bin/gsd-core --local --claude > install2.log 2>&1
+
+            echo "payload stays owner-writable; launcher keeps +x..."
+            test -w .claude/gsd-core/bin/shared/model-catalog.json
+            test -x .claude/gsd-core/bin/gsd_run
+
+            touch $out
+          '';
       }
     );
 }
