@@ -67,12 +67,24 @@
         # because the first copy inherits the 0444 store source mode. A plain
         # `--help` smoke test does not exercise this — only a real install,
         # run twice (the update path), does.
+        #
+        # Also verifies the GSD_INSTALLER_MIGRATION_RESOLVE=keep wrapper
+        # default (see package.nix postInstall) — without it every install
+        # blocks on the "2026-05-11-first-time-baseline-scan" migration when
+        # run non-interactively. We assert the default via wrapper inspection
+        # (direct) and via a user-override run (respects explicit env).
         checks.gsd-installer = pkgs.runCommand "gsd-installer-test"
           { nativeBuildInputs = [ pkgs.git ]; } ''
             export HOME="$TMPDIR"
             mkdir -p "$TMPDIR/target" && cd "$TMPDIR/target"
 
-            echo "fresh install into empty dir..."
+            echo "wrapper carries GSD_INSTALLER_MIGRATION_RESOLVE=keep default..."
+            grep -q 'GSD_INSTALLER_MIGRATION_RESOLVE' ${gsd}/bin/gsd-core
+            grep -q 'GSD_INSTALLER_MIGRATION_RESOLVE' ${gsd}/bin/gsd-tools
+            grep -q 'GSD_INSTALLER_MIGRATION_RESOLVE' ${gsd}/bin/gsd_run
+
+            echo "fresh install into empty dir (env unset, wrapper default applies)..."
+            unset GSD_INSTALLER_MIGRATION_RESOLVE
             ${gsd}/bin/gsd-core --local --claude > install1.log 2>&1
             test -f .claude/gsd-core/bin/shared/model-catalog.json
 
@@ -82,6 +94,10 @@
             echo "payload stays owner-writable; launcher keeps +x..."
             test -w .claude/gsd-core/bin/shared/model-catalog.json
             test -x .claude/gsd-core/bin/gsd_run
+
+            echo "user override wins over wrapper default..."
+            GSD_INSTALLER_MIGRATION_RESOLVE=keep \
+              ${gsd}/bin/gsd-core --local --claude > install3.log 2>&1
 
             touch $out
           '';

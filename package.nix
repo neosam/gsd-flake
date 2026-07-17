@@ -64,10 +64,24 @@ buildNpmPackage rec {
   # entry as a `node` invocation, which breaks the sh script. Replace it with a
   # wrapper that calls gsd-tools.cjs directly — functionally identical, since
   # gsd_run's only job is `exec node <dir>/gsd-tools.cjs "$@"`.
+  #
+  # All three bins additionally get a GSD_INSTALLER_MIGRATION_RESOLVE=keep
+  # default: since 1.6.0 the "2026-05-11-first-time-baseline-scan" installer
+  # migration classifies Nix-store payload (gsd_run, gsd-tools.cjs) as
+  # "stale-gsd-looking" and demands a per-file keep/remove decision. Without
+  # a TTY the installer aborts — blocking every non-interactive install/update
+  # (including `gsd-core --version`). --set-default keeps the user's own value
+  # if they set GSD_INSTALLER_MIGRATION_RESOLVE explicitly.
   postInstall = ''
+    for bin in gsd-core gsd-tools; do
+      wrapProgram $out/bin/$bin \
+        --set-default GSD_INSTALLER_MIGRATION_RESOLVE keep
+    done
+
     rm -f $out/bin/gsd_run
     makeWrapper ${nodejs_22}/bin/node $out/bin/gsd_run \
-      --add-flags "$out/lib/node_modules/@opengsd/gsd-core/gsd-core/bin/gsd-tools.cjs"
+      --add-flags "$out/lib/node_modules/@opengsd/gsd-core/gsd-core/bin/gsd-tools.cjs" \
+      --set-default GSD_INSTALLER_MIGRATION_RESOLVE keep
   '';
 
   meta = {
