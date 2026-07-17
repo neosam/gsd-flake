@@ -12,18 +12,18 @@
 # gsd-build repo is locked and archived; do not point this back at it.
 buildNpmPackage rec {
   pname = "gsd-core";
-  version = "1.6.0";
+  version = "1.7.0";
 
   src = fetchFromGitHub {
     owner = "open-gsd";
     repo = "gsd-core";
     rev = "v${version}";
-    hash = "sha256-PtDyK+JTna+vl+7WJKCkCLSex0csYLdAoOsj1fln8gQ=";
+    hash = "sha256-E7OCfEfLY/z8qosE/B07/H+UTyM0CAzHPBI66hwnl4U=";
   };
 
   nodejs = nodejs_22;
 
-  npmDepsHash = "sha256-37LdyPshBLugCxpcSI9eImsR12PoAQC+7IUBj8U3Fps=";
+  npmDepsHash = "sha256-6MFlsZvUj+iFqxTN3ad9cmDInYQyCYs6ySuItSxmrMQ=";
 
   # ADR-457 "build-at-publish": the runtime .cjs under gsd-core/bin/lib/ is
   # compiled from src/*.cts by `tsc` and is gitignored. The full `build`
