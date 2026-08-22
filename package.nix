@@ -3,7 +3,7 @@
   buildNpmPackage,
   fetchFromGitHub,
   makeWrapper,
-  nodejs_22,
+  nodejs_24,
 }:
 
 # GSD continues as "GSD Core" at open-gsd/gsd-core (npm: @opengsd/gsd-core),
@@ -12,24 +12,26 @@
 # gsd-build repo is locked and archived; do not point this back at it.
 buildNpmPackage rec {
   pname = "gsd-core";
-  version = "1.7.0";
+  version = "1.11.0";
 
   src = fetchFromGitHub {
     owner = "open-gsd";
     repo = "gsd-core";
     rev = "v${version}";
-    hash = "sha256-E7OCfEfLY/z8qosE/B07/H+UTyM0CAzHPBI66hwnl4U=";
+    hash = "sha256-YREWQqVEXcFgBpa+jGRnttyfdSdDLkSumcm/tgtq5xE=";
   };
 
-  nodejs = nodejs_22;
+  nodejs = nodejs_24;
 
-  npmDepsHash = "sha256-6MFlsZvUj+iFqxTN3ad9cmDInYQyCYs6ySuItSxmrMQ=";
+  npmDepsHash = "sha256-tIVMbVByYtxK//WBWLfBDlu5P1jdXqvPoq8sNwffsRg=";
 
   # ADR-457 "build-at-publish": the runtime .cjs under gsd-core/bin/lib/ is
   # compiled from src/*.cts by `tsc` and is gitignored. The full `build`
-  # script runs generate:identity, build:lib (tsc), the gen:* generators and
-  # build:hooks — all pure local Node/tsc steps that run inside the Nix
-  # sandbox without network access, so no prebuilt artifacts are needed.
+  # script runs generate:identity, build:lib (tsc), the gen:* generators
+  # (section-manifest, context-index, plugin-skills, loop-host-contract,
+  # capability-registry) and build:hooks — all pure local Node/tsc steps
+  # that run inside the Nix sandbox without network access, so no prebuilt
+  # artifacts are needed.
   npmBuildScript = "build";
 
   dontNpmCheck = true;
@@ -79,7 +81,7 @@ buildNpmPackage rec {
     done
 
     rm -f $out/bin/gsd_run
-    makeWrapper ${nodejs_22}/bin/node $out/bin/gsd_run \
+    makeWrapper ${nodejs_24}/bin/node $out/bin/gsd_run \
       --add-flags "$out/lib/node_modules/@opengsd/gsd-core/gsd-core/bin/gsd-tools.cjs" \
       --set-default GSD_INSTALLER_MIGRATION_RESOLVE keep
   '';

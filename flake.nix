@@ -44,6 +44,10 @@
           type = "app";
           program = "${gsd}/bin/gsd_run";
         };
+        apps.gsd-mcp-server = {
+          type = "app";
+          program = "${gsd}/bin/gsd-mcp-server";
+        };
 
         # Smoke test: build the package and assert each of the three binaries
         # actually runs and reports the expected output. `nix flake check` runs

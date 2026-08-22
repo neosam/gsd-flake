@@ -1,6 +1,6 @@
 # gsd-flake
 
-A Nix flake for [GSD Core](https://github.com/open-gsd/gsd-core) (npm `@opengsd/gsd-core`) v1.6.0 — a meta-prompting, context-engineering and spec-driven development framework for Claude Code, OpenCode, Gemini, Codex, Cursor, and other AI coding agents.
+A Nix flake for [GSD Core](https://github.com/open-gsd/gsd-core) (npm `@opengsd/gsd-core`) v1.11.0 — a meta-prompting, context-engineering and spec-driven development framework for Claude Code, OpenCode, Gemini, Codex, Cursor, and other AI coding agents.
 
 > **Note on the move:** GSD was originally published as `gsd-build/get-shit-done`
 > (npm `get-shit-done-cc`). After the original creator rug-pulled a `$GSD` crypto
@@ -15,6 +15,7 @@ Three CLI binaries:
 - `gsd-core` — the installer that adds GSD into a project (also exposed as `nix run .`)
 - `gsd-tools` — the runtime tool dispatcher used by GSD workflows (`agent`, `commit`, `phase`, `verify`, …)
 - `gsd-run` — standalone launcher that delegates to `gsd-tools` (for fresh-shell workflow blocks)
+- `gsd-mcp-server` — stdio JSON-RPC 2.0 MCP server (since 1.11.0) so MCP-consuming hosts can drive GSD
 
 ## Quick start
 
